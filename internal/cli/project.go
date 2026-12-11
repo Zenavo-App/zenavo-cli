@@ -397,6 +397,7 @@ func serviceCmd() *command {
 			},
 			serviceAddCmd(),
 			servicePublishCmd(),
+			serviceSourceCmd(),
 			serviceIconCmd(),
 			{
 				name: "deploy", args: "[service]", summary: "Build and deploy one service; the others stay as deployed",

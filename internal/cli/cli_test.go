@@ -169,7 +169,7 @@ func (f *fakeAPI) serve(t *testing.T) func(http.ResponseWriter, *http.Request) {
 			reply(200, []any{map[string]any{"id": "srv_1", "name": "tokyo", "host": "203.0.113.5", "status": "ready"}})
 		case "POST /api/projects":
 			reply(201, map[string]any{"id": "proj_new", "team_id": "team_me", "name": "blog", "services": []any{}})
-		case "POST /api/projects/proj_shop/deploy", "POST /api/projects/proj_shop/services/web/deploy", "POST /api/projects/proj_shop/services/web/restart":
+		case "POST /api/projects/proj_shop/deploy", "POST /api/projects/proj_shop/services/web/deploy", "POST /api/projects/proj_shop/services/db/deploy", "POST /api/projects/proj_shop/services/web/restart":
 			if r.URL.Path == "/api/projects/proj_shop/deploy" && f.bodies[key]["acknowledge_init"] != true {
 				reply(409, map[string]any{"detail": "Initialization commands can change data; acknowledge them before deployment"})
 				return

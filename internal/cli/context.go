@@ -11,6 +11,7 @@ func teamCmd() *command {
 		aliases: []string{"workspace"},
 		summary: "List and switch teams",
 		sub: []*command{
+			specialPortsCmd(),
 			{
 				name: "ls", aliases: []string{"list"}, summary: "List your teams",
 				run: func(a *App, _ *flag.FlagSet, args []string) error {

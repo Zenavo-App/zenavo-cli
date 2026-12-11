@@ -39,6 +39,8 @@ type Port struct {
 	Port   int     `json:"port"`
 	Type   string  `json:"type"`
 	Domain *string `json:"domain"`
+	// Publish is the public port of a published TCP or UDP port, nil when private.
+	Publish *int `json:"publish"`
 	// Domains are the port's further domains; Domain is its first.
 	Domains []string `json:"domains,omitempty"`
 }

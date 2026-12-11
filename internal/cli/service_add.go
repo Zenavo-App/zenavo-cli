@@ -36,6 +36,10 @@ Add Service does. The name defaults to one from the source.
   zenavo service add api --git https://github.com/acme/api --branch main --port 8080
   zenavo service add search --image elasticsearch:9.3.3 --port 9200/http \
     --volume /usr/share/elasticsearch/data --secret ELASTIC_PASSWORD --deploy
+  zenavo service add mail --image ghcr.io/acme/mail --port 2525/tcp:25 --port 8080
+
+A TCP or UDP port with :public is published on the server's address at that public port: one in
+30000–32767, or a special port such as 25 that your team is approved for (zenavo team special-ports).
 
 --secret KEY gives KEY a password the control plane generates when it saves the service; the CLI never
 sees it. All --secret keys of one service share that password. Read it in the console, or with
@@ -51,7 +55,7 @@ pick a version with kind:version (postgresql:17).`,
 			fs.StringVar(&o.branch, "branch", "", "Git `branch` or tag (default: the repository's default branch)")
 			fs.StringVar(&o.root, "root", "", "Git root `directory` that holds the service (default: /)")
 			fs.StringVar(&o.dockerfile, "dockerfile", "", "Dockerfile `path` in the root directory (default: Dockerfile)")
-			fs.Var(&o.ports, "port", "`port[/http|tcp|udp]` (repeatable; default: detected)")
+			fs.Var(&o.ports, "port", "`port[/http|tcp|udp][:public]` (repeatable; default: detected)")
 			fs.Var(&o.volumes, "volume", "a volume at `[id:]path` (repeatable)")
 			fs.Var(&o.env, "env", "variable `KEY=value` (repeatable)")
 			fs.StringVar(&o.envFile, "env-file", "", "read KEY=value lines from a dotenv `file`")
@@ -292,8 +296,9 @@ func addEnv(o *addOptions) (map[string]any, error) {
 }
 
 type portRow struct {
-	port int
-	typ  string
+	port    int
+	typ     string
+	publish *int // the public port, for a TCP or UDP port published on the server
 }
 
 // nonHTTP are well-known ports of protocols other than HTTP, which default to TCP (as in the console).
@@ -311,19 +316,11 @@ func defaultType(port int) string {
 func parsePorts(flags []string) ([]portRow, error) {
 	var out []portRow
 	for _, f := range flags {
-		num, typ, hasType := strings.Cut(f, "/")
-		n, err := strconv.Atoi(num)
-		if err != nil || n < 1 || n > 65535 {
-			return nil, usagef("--port needs a number from 1 to 65535, got %q", f)
+		row, err := parsePortSpec(f)
+		if err != nil {
+			return nil, err
 		}
-		t := defaultType(n)
-		if hasType {
-			t = strings.ToUpper(typ)
-			if t != "HTTP" && t != "TCP" && t != "UDP" {
-				return nil, usagef("--port type must be http, tcp or udp, got %q", typ)
-			}
-		}
-		out = append(out, portRow{n, t})
+		out = append(out, row)
 	}
 	return out, nil
 }
@@ -344,7 +341,11 @@ func portSpecs(rows []portRow) []any {
 			id += "x"
 		}
 		used[id] = true
-		out = append(out, map[string]any{"id": id, "port": p.port, "type": p.typ, "publish": nil, "bind": "127.0.0.1", "domain": nil})
+		var publish any
+		if p.publish != nil {
+			publish = *p.publish
+		}
+		out = append(out, map[string]any{"id": id, "port": p.port, "type": p.typ, "publish": publish, "bind": "127.0.0.1", "domain": nil})
 	}
 	return out
 }
@@ -396,7 +397,7 @@ func (a *App) imagePorts(teamID, image string) []portRow {
 		if p.Protocol == "udp" {
 			t = "UDP"
 		}
-		out = append(out, portRow{p.Port, t})
+		out = append(out, portRow{port: p.Port, typ: t})
 	}
 	if len(out) == 0 {
 		a.info("The image declares no port; add one with --port if the service takes connections")
@@ -429,12 +430,12 @@ func (a *App) gitPlan(teamID string, src map[string]any, name string) ([]portRow
 	for _, it := range plan.Items {
 		if it.Key == "port" {
 			if n, err := strconv.Atoi(fmt.Sprint(it.Value)); err == nil && n > 0 && n <= 65535 {
-				return []portRow{{n, "HTTP"}}, icon
+				return []portRow{{port: n, typ: "HTTP"}}, icon
 			}
 		}
 	}
 	if !dockerfile {
-		return []portRow{{8080, "HTTP"}}, icon
+		return []portRow{{port: 8080, typ: "HTTP"}}, icon
 	}
 	a.info("The build plan names no port; add one with --port if the service takes connections")
 	return nil, icon

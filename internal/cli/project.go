@@ -271,6 +271,9 @@ func portsText(ports []api.Port) string {
 	var out []string
 	for _, p := range ports {
 		s := fmt.Sprintf("%d/%s", p.Port, strings.ToLower(p.Type))
+		if p.Publish != nil && p.Type != "HTTP" {
+			s += fmt.Sprintf(":%d", *p.Publish)
+		}
 		for _, d := range p.AllDomains() {
 			s += " " + d
 		}
@@ -393,6 +396,8 @@ func serviceCmd() *command {
 				},
 			},
 			serviceAddCmd(),
+			servicePublishCmd(),
+			serviceSourceCmd(),
 			serviceIconCmd(),
 			{
 				name: "deploy", args: "[service]", summary: "Build and deploy one service; the others stay as deployed",

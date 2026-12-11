@@ -36,6 +36,30 @@ type fakeAPI struct {
 	bodies      map[string]map[string]any
 	usedIDs     []string // used_service_ids of the manifest
 	conflict    bool     // the next save fails as if someone else saved first
+	approved    []int    // the team's approved special ports; saving another one is refused, as the API does
+	asked       []int    // the ports of the team's pending special port request
+}
+
+// unapprovedSpecial is the first special public port of manifest that approved lacks, or 0.
+func unapprovedSpecial(manifest map[string]any, approved []int) int {
+	services, _ := manifest["services"].([]any)
+	for _, raw := range services {
+		ports, _ := raw.(map[string]any)["ports"].([]any)
+		for _, rp := range ports {
+			pub, ok := rp.(map[string]any)["publish"].(float64)
+			if !ok || (pub >= 30000 && pub <= 32767) {
+				continue
+			}
+			found := false
+			for _, a := range approved {
+				found = found || a == int(pub)
+			}
+			if !found {
+				return int(pub)
+			}
+		}
+	}
+	return 0
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
@@ -145,7 +169,7 @@ func (f *fakeAPI) serve(t *testing.T) func(http.ResponseWriter, *http.Request) {
 			reply(200, []any{map[string]any{"id": "srv_1", "name": "tokyo", "host": "203.0.113.5", "status": "ready"}})
 		case "POST /api/projects":
 			reply(201, map[string]any{"id": "proj_new", "team_id": "team_me", "name": "blog", "services": []any{}})
-		case "POST /api/projects/proj_shop/deploy", "POST /api/projects/proj_shop/services/web/deploy", "POST /api/projects/proj_shop/services/web/restart":
+		case "POST /api/projects/proj_shop/deploy", "POST /api/projects/proj_shop/services/web/deploy", "POST /api/projects/proj_shop/services/db/deploy", "POST /api/projects/proj_shop/services/web/restart":
 			if r.URL.Path == "/api/projects/proj_shop/deploy" && f.bodies[key]["acknowledge_init"] != true {
 				reply(409, map[string]any{"detail": "Initialization commands can change data; acknowledge them before deployment"})
 				return
@@ -160,6 +184,23 @@ func (f *fakeAPI) serve(t *testing.T) func(http.ResponseWriter, *http.Request) {
 			reply(200, map[string]any{"id": "job_1", "kind": "deploy", "status": status, "log": log, "progress": map[string]string{"web": "building"}, "created": 1})
 		case "GET /api/jobs":
 			reply(200, []any{map[string]any{"id": "job_1", "kind": "deploy", "status": "succeeded", "created": 1}})
+		case "GET /api/teams/team_me/special-ports", "POST /api/teams/team_me/special-ports":
+			status := 200
+			if r.Method == "POST" {
+				for _, p := range f.bodies[key]["ports"].([]any) {
+					f.asked = append(f.asked, int(p.(float64)))
+				}
+				status = 201
+			}
+			requests := []any{}
+			if len(f.asked) > 0 {
+				requests = append(requests, map[string]any{"id": "spr_1", "ports": f.asked, "reason": "mail", "status": "pending", "created": "2026-12-11T10:00:00Z", "note": ""})
+			}
+			approved := f.approved
+			if approved == nil {
+				approved = []int{}
+			}
+			reply(status, map[string]any{"approved": approved, "requests": requests})
 		case "GET /api/projects/proj_shop/manifest":
 			reply(200, map[string]any{"manifest": f.manifest, "revision": f.revision, "server_id": "srv_1", "used_service_ids": f.usedIDs})
 		case "PUT /api/projects/proj_shop":
@@ -170,6 +211,10 @@ func (f *fakeAPI) serve(t *testing.T) func(http.ResponseWriter, *http.Request) {
 			}
 			if int(body["revision"].(float64)) != f.revision {
 				reply(409, map[string]any{"detail": "Configuration changed; reload before saving"})
+				return
+			}
+			if n := unapprovedSpecial(body["manifest"].(map[string]any), f.approved); n != 0 {
+				reply(422, map[string]any{"detail": fmt.Sprintf("Public port %d is outside 30000–32767 and needs approval for your team.", n)})
 				return
 			}
 			f.manifest = body["manifest"].(map[string]any)

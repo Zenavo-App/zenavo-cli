@@ -585,7 +585,7 @@ func TestAuthStatusShowsScope(t *testing.T) {
 		t.Fatalf("login: %+v", r)
 	}
 	r := zenavo(t, cfg, "", nil, "auth", "status")
-	if r.code != 0 || !strings.Contains(r.stdout, "Access: deploy (deploy and configure existing projects), limited to 2 project(s): proj_shop, proj_blog") {
+	if r.code != 0 || !strings.Contains(r.stdout, "Access: deploy (create, deploy and configure projects), limited to 2 project(s): proj_shop, proj_blog") {
 		t.Fatalf("status: %+v", r)
 	}
 	r = zenavo(t, cfg, "", nil, "auth", "status", "--json")

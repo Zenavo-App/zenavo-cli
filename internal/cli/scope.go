@@ -15,7 +15,7 @@ var scopes = []string{"read", "deploy", "full"}
 func accessText(scope string, projects []string) string {
 	what := map[string]string{
 		"read":   "read (look only, no changes)",
-		"deploy": "deploy (deploy and configure existing projects)",
+		"deploy": "deploy (create, deploy and configure projects)",
 		"full":   "full",
 	}[scope]
 	if what == "" {

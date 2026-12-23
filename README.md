@@ -49,7 +49,7 @@ zenavo auth login --with-token < key.txt  # an API key created under Account set
 
 Browser sign-in uses the OAuth 2.0 device flow: approve the request in the console after typing the code from your terminal (over SSH, open the address on any device). The CLI then receives its own key, named "CLI on <hostname>" and valid for 90 days.
 
-`--scope` sets the [permission](https://docs.zenavo.app/account/api-keys#permissions) the CLI asks for: `read` (look only), `deploy` (deploy and configure existing projects) or `full`. The approver may lower it or limit the key to some projects; the CLI saves what was granted and `zenavo auth status` shows it. A `403` caused by the key's scope prints how to sign in with a wider one, or says to use the console for what no API key may do.
+`--scope` sets the [permission](https://docs.zenavo.app/account/api-keys#permissions) the CLI asks for: `read` (look only), `deploy` (create, deploy and configure projects) or `full`. The approver may lower it or limit the key to some projects; the CLI saves what was granted and `zenavo auth status` shows it. A `403` caused by the key's scope prints how to sign in with a wider one, or says to use the console for what no API key may do.
 
 In CI, set `ZENAVO_TOKEN` (and `ZENAVO_API_URL` if not `https://zenavo.app`) instead of signing in, and pass `-i=false` so nothing prompts.
 

@@ -26,7 +26,7 @@ The CLI then receives its own API key (named "CLI on <this computer>", valid 90 
 Over SSH, open the printed address on any device and type the code there.
 
 --scope asks for less than full access: read (look only, like a team viewer: no variable values, no changes)
-or deploy (also deploy, roll back, restart and edit configuration of existing projects, like a team member).
+or deploy (also create projects, deploy, roll back, restart and edit configuration, like a team member).
 The approver sees the request in the console and may narrow it further or limit the key to some projects;
 zenavo auth status shows what was granted. Account, billing and team membership stay in the console.
 

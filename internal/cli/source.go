@@ -7,7 +7,7 @@ import (
 )
 
 // gitOnly are the source settings that apply to Git sources only; switching a service to an image drops them.
-var gitOnly = []string{"git", "upload", "build_args", "zbpack", "watch_paths", "auto_deploy"}
+var gitOnly = []string{"git", "upload", "target", "build_args", "zbpack", "watch_paths", "auto_deploy"}
 
 func serviceSourceCmd() *command {
 	var image, tag, git, branch string

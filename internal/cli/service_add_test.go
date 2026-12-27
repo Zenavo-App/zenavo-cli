@@ -237,6 +237,23 @@ func TestServiceAddGitWithBranchAndPort(t *testing.T) {
 	}
 }
 
+func TestServiceAddGitTarget(t *testing.T) {
+	f, cfg := setup(t)
+	r := zenavo(t, cfg, "", nil, "-p", "proj_shop", "service", "add", "worker", "--git", "acme/api", "--branch", "main", "--target", "worker")
+	if r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	if src := added(t, f)["source"].(map[string]any); src["target"] != "worker" {
+		t.Errorf("source: %v", src)
+	}
+	if plan := f.bodies["POST /api/git/plan"]; plan["target"] != "worker" {
+		t.Errorf("plan request: %v", plan)
+	}
+	if r := zenavo(t, cfg, "", nil, "-p", "proj_shop", "service", "add", "--image", "nginx", "--target", "web"); r.code == 0 || !strings.Contains(r.stderr, "--target apply to --git") {
+		t.Errorf("%+v", r)
+	}
+}
+
 func TestServiceAddGitNeedsBranchWithoutAccess(t *testing.T) {
 	f, cfg := setup(t)
 	f.forbid = map[string]string{"POST /api/git/refs": "This API key cannot do that"}

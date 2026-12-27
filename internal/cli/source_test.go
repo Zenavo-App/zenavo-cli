@@ -74,11 +74,12 @@ func TestServiceSource(t *testing.T) {
 	// Git → image drops the Git-only settings.
 	f.mu.Lock()
 	f.manifest["services"].([]any)[0].(map[string]any)["source"].(map[string]any)["build_args"] = map[string]any{"A": "1"}
+	f.manifest["services"].([]any)[0].(map[string]any)["source"].(map[string]any)["target"] = "web"
 	f.mu.Unlock()
 	if r := zenavo(t, cfg, "", nil, "-p", "shop", "-s", "web", "service", "source", "--image", "nginx:alpine"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if got := source(0); got["image"] != "nginx:alpine" || got["git"] != nil || got["build_args"] != nil {
+	if got := source(0); got["image"] != "nginx:alpine" || got["git"] != nil || got["build_args"] != nil || got["target"] != nil {
 		t.Fatalf("source %v", got)
 	}
 }

@@ -20,6 +20,7 @@ const generatedPassword = "${PASSWORD}"
 type addOptions struct {
 	image, git, database         string
 	branch, root, dockerfile     string
+	target                       string
 	ports, volumes, env, secrets multiFlag
 	envFile, icon                string
 	deploy, detach               bool
@@ -55,6 +56,7 @@ pick a version with kind:version (postgresql:17).`,
 			fs.StringVar(&o.branch, "branch", "", "Git `branch` or tag (default: the repository's default branch)")
 			fs.StringVar(&o.root, "root", "", "Git root `directory` that holds the service (default: /)")
 			fs.StringVar(&o.dockerfile, "dockerfile", "", "Dockerfile `path` in the root directory (default: Dockerfile)")
+			fs.StringVar(&o.target, "target", "", "the Dockerfile `stage` to build, as docker build --target (default: the last one)")
 			fs.Var(&o.ports, "port", "`port[/http|tcp|udp][:public]` (repeatable; default: detected)")
 			fs.Var(&o.volumes, "volume", "a volume at `[id:]path` (repeatable)")
 			fs.Var(&o.env, "env", "variable `KEY=value` (repeatable)")
@@ -87,8 +89,8 @@ func (a *App) addService(name string, o *addOptions) error {
 	if sources != 1 {
 		return usagef("give one source: --image, --git or --database")
 	}
-	if o.git == "" && (o.branch != "" || o.root != "" || o.dockerfile != "") {
-		return usagef("--branch, --root and --dockerfile apply to --git")
+	if o.git == "" && (o.branch != "" || o.root != "" || o.dockerfile != "" || o.target != "") {
+		return usagef("--branch, --root, --dockerfile and --target apply to --git")
 	}
 	if o.database != "" && (len(o.ports) > 0 || len(o.volumes) > 0) {
 		return usagef("a database comes with its port and volume; --port and --volume do not apply")
@@ -170,6 +172,9 @@ func (a *App) addService(name string, o *addOptions) error {
 			dockerfile = "Dockerfile"
 		}
 		src = map[string]any{"git": repo, "ref": branch, "context": context, "dockerfile": dockerfile, "auto_deploy": false}
+		if o.target != "" {
+			src["target"] = o.target
+		}
 		// The plan clones the repository, so it is read only for the port; its icon comes along unless one was given.
 		if len(o.ports) == 0 {
 			var detected string
@@ -418,6 +423,9 @@ func (a *App) gitPlan(teamID string, src map[string]any, name string) ([]portRow
 	}
 	body := map[string]any{"team_id": teamID, "url": src["git"], "ref": src["ref"], "context": src["context"],
 		"dockerfile": src["dockerfile"], "service": name}
+	if target := src["target"]; target != nil { // left out otherwise: an older control plane does not know it
+		body["target"] = target
+	}
 	if err := a.post("/git/plan", body, &plan); err != nil {
 		a.info("Could not read the build plan (%v); add a port with --port if the service takes connections", err)
 		return nil, ""
